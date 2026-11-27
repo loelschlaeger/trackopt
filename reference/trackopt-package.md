@@ -39,8 +39,8 @@ track <- trackopt(
 )
 summary(track)
 #> Iterations: 9
-#> Function improvement: 170 -> 1.534e-17
-#> Computation time: 0.0463 seconds
+#> Function improvement: 170 -> 1.533e-17
+#> Computation time: 0.03537 seconds
 #> Initial parameter: 0, 0
 #> Final parameter: 3, 2
 if (requireNamespace("ggplot2", quietly = TRUE)) {
@@ -60,7 +60,7 @@ summary(track)
 #> Iterations: 36
 #> Evaluations: 83
 #> Function improvement: 170 -> 2.984e-07
-#> Computation time: 0.05909 seconds
+#> Computation time: 0.04388 seconds
 #> Initial parameter: 0, 0
 #> Final parameter: 3, 2
 ```

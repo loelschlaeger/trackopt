@@ -1,4 +1,4 @@
-# Track numerical optimization
+# Track nlm and optim iterations
 
 - `nlm_track()`: track [`nlm`](https://rdrr.io/r/stats/nlm.html)
   iterations
@@ -6,10 +6,8 @@
 - `optim_track()`: track [`optim`](https://rdrr.io/r/stats/optim.html)
   iterations
 
-- [`summary()`](https://rdrr.io/r/base/summary.html): summarize an
-  optimization track
-
-- `autoplot()`: visualize a track with one or two parameters
+Any other optimizer can be tracked via
+[`trackopt`](https://loelschlaeger.de/trackopt/reference/trackopt.md).
 
 ## Usage
 
@@ -49,12 +47,6 @@ optim_track(
   minimize = TRUE,
   verbose = FALSE
 )
-
-# S3 method for class 'trackopt'
-summary(object, ...)
-
-# S3 method for class 'trackopt'
-autoplot(object, iteration = NULL, xlim = NULL, xlim2 = NULL, ...)
 ```
 
 ## Arguments
@@ -116,13 +108,15 @@ autoplot(object, iteration = NULL, xlim = NULL, xlim2 = NULL, ...)
 - iterations_max:
 
   \[`integer(1)`\]  
-  The maximum number of tracked optimization steps before termination.
+  The largest iteration limit for the optimizer.
 
 - tolerance:
 
   \[`numeric(1)`\]  
   Tracking stops when the absolute change in function value between two
   consecutive iterations is less than this value.
+
+  Can be `0` for no value threshold.
 
 - typsize, fscale, ndigit, stepmax, steptol:
 
@@ -151,32 +145,12 @@ autoplot(object, iteration = NULL, xlim = NULL, xlim2 = NULL, ...)
   Elements `trace` and `maxit` are ignored in `control` because
   `optim_track()` controls tracing and iteration limits directly.
 
-- object:
-
-  \[`trackopt`\]  
-  A `trackopt` object.
-
-- iteration:
-
-  \[`integer(1)`\]  
-  The iteration to plot.
-
-  If `NULL`, the last iteration is plotted.
-
-  This option is useful for creating animations with the R Markdown
-  `animation` chunk option.
-
-- xlim, xlim2:
-
-  \[`numeric(2)`\]  
-  Ranges for the first and second parameter to plot.
-
-  If `NULL`, they are derived from the parameter ranges in `object`.
-
 ## Value
 
-A `tibble` with one row per stored iteration, including the starting
-point.
+A `tibble` of class `trackopt`, see
+[`trackopt`](https://loelschlaeger.de/trackopt/reference/trackopt.md)
+for its columns and methods. The column `gradient` is only available for
+`nlm_track()`.
 
 ## Examples
 
@@ -186,10 +160,30 @@ himmelblau <- function(x) {
 }
 track <- nlm_track(f = himmelblau, p = c(0, 0))
 summary(track)
-#> Iterations: 16
-#> Function improvement: 170 -> 1.521e-07
-#> Computation time: 0.06022 seconds
+#> Iterations: 8
+#> Function improvement: 170 -> 1.755e-10
+#> Computation time: 0.08031 seconds
 #> Initial parameter: 0, 0
 #> Final parameter: 3, 2
-ggplot2::autoplot(track)
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  ggplot2::autoplot(track)
+}
+
+optim_track(f = himmelblau, p = c(0, 0), method = "CG")
+#> # A tibble: 13 × 6
+#>    iteration         value          step parameter hessian       seconds
+#>  *     <dbl>         <dbl>         <dbl> <list>    <list>          <dbl>
+#>  1         0 170             0           <dbl [2]> <dbl [1]>     0      
+#>  2         1 128.          -41.7         <dbl [2]> <dbl [2 × 2]> 0.0115 
+#>  3         2  30.3         -97.9         <dbl [2]> <dbl [2 × 2]> 0.00784
+#>  4         3   5.12        -25.2         <dbl [2]> <dbl [2 × 2]> 0.00931
+#>  5         4   1.71         -3.41        <dbl [2]> <dbl [2 × 2]> 0.0110 
+#>  6         5   0.138        -1.57        <dbl [2]> <dbl [2 × 2]> 0.0122 
+#>  7         6   0.0100       -0.128       <dbl [2]> <dbl [2 × 2]> 0.0202 
+#>  8         7   0.00115      -0.00888     <dbl [2]> <dbl [2 × 2]> 0.0154 
+#>  9         8   0.0000771    -0.00107     <dbl [2]> <dbl [2 × 2]> 0.0179 
+#> 10         9   0.0000119    -0.0000651   <dbl [2]> <dbl [2 × 2]> 0.0186 
+#> 11        10   0.00000273   -0.00000920  <dbl [2]> <dbl [2 × 2]> 0.0201 
+#> 12        11   0.000000724  -0.00000201  <dbl [2]> <dbl [2 × 2]> 0.0211 
+#> 13        12   0.000000131  -0.000000593 <dbl [2]> <dbl [2 × 2]> 0.0245 
 ```

@@ -17,15 +17,11 @@ knitr::opts_chunk$set(
 
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/trackopt)](https://CRAN.R-project.org/package=trackopt)
-[![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/trackopt)](https://CRAN.R-project.org/package=trackopt)
 [![R-CMD-check](https://github.com/loelschlaeger/trackopt/workflows/R-CMD-check/badge.svg)](https://github.com/loelschlaeger/trackopt/actions)
 [![Codecov test coverage](https://codecov.io/gh/loelschlaeger/trackopt/branch/master/graph/badge.svg)](https://app.codecov.io/gh/loelschlaeger/trackopt?branch=master)
 <!-- badges: end -->
 
-The `{trackopt}` package tracks parameter values, gradients, and Hessians
-at each iteration of numerical optimizers in `R`. This can be useful for
-analyzing optimization progress, diagnosing issues, and studying convergence
-behavior.
+If you're wondering which path a numerical optimizer takes from the starting values to the optimum, you might find the `{trackopt}` package useful. This package records the parameter values, function values, gradients, and Hessians along the path of any optimizer in `R`. The path can be summarized and, for functions of one or two parameters, plotted. This can be useful for analyzing optimization progress, diagnosing issues, and studying convergence behavior.
 
 ## Installation
 
@@ -36,30 +32,83 @@ You can install the released package version from
 install.packages("trackopt")
 ```
 
-## Examples
+## How to track an optimizer?
 
-The following example tracks `nlm` while it minimizes
-[Himmelblau's function](https://en.wikipedia.org/wiki/Himmelblau%27s_function):
+For demonstration, say we want to see how `stats::nlminb()` minimizes [Himmelblau's function](https://en.wikipedia.org/wiki/Himmelblau%27s_function) when it starts at the origin. To this end, we define the optimizer via the [{optimizeR} package](https://loelschlaeger.de/optimizeR/) and pass it to `trackopt()`:
 
-```{r himmelblau, message = FALSE}
+```{r nlminb-track, message = FALSE}
 library("trackopt")
 himmelblau <- function(x) (x[1]^2 + x[2] - 11)^2 + (x[1] + x[2]^2 - 7)^2
+track <- trackopt(
+  f = himmelblau,
+  p = c(0, 0),
+  optimizer = optimizeR::Optimizer$new("stats::nlminb")
+)
+print(track)
+```
+
+The track contains one row for the starting point and one row for each iteration of the optimizer. Note that the columns `gradient` and `hessian` are `NA` here, since we did not supply functions for the gradient and the Hessian via the arguments `gradient` and `hessian`. The `summary()` method returns an overview of the track and `ggplot2::autoplot()` plots the path:
+
+```{r nlminb, fig.alt = "Contour plot of Himmelblau's function with the path of the optimizer from the starting point to a minimum."}
+summary(track)
+ggplot2::autoplot(track)
+```
+
+## And what about other optimizers?
+
+In general, `trackopt()` tracks any optimizer that is available as an `Optimizer` object. For example, the following lines define the Nelder-Mead algorithm from the `{pracma}` package:
+
+```{r nelder-mead-definition}
+nelder_mead <- optimizeR::Optimizer$new("custom", .verbose = FALSE)
+nelder_mead$definition(
+  algorithm = pracma::nelder_mead,
+  arg_objective = "fn",
+  arg_initial = "x0",
+  out_value = "fmin",
+  out_parameter = "xmin",
+  direction = "min"
+)
+```
+
+However, the iterations can only be tracked if the optimizer has an argument that limits its iterations. For all other optimizers, like the one we just defined, `trackopt()` records the evaluations of the function instead. As an example, we minimize the [Rosenbrock function](https://en.wikipedia.org/wiki/Rosenbrock_function):
+
+```{r nelder-mead, fig.alt = "Contour plot of the Rosenbrock function with the points at which the Nelder-Mead algorithm found a new best function value."}
+rosenbrock <- function(x) 100 * (x[2] - x[1]^2)^2 + (1 - x[1])^2
+track <- trackopt(f = rosenbrock, p = c(-1.2, 1), optimizer = nelder_mead)
+summary(track)
+ggplot2::autoplot(track)
+```
+
+By the way, are you surprised to see that the track only has `r nrow(track) - 1` iterations, although its last point is evaluation number `r max(track$evaluation)`? The reason is that the track only contains the evaluations that improved the function value, i.e., the points at which the optimizer found a new best function value.
+
+The same works for global optimizers, for example differential evolution (`DEoptim::DEoptim()`), which searches for the minimum of Himmelblau's function between parameter bounds:
+
+```{r deoptim, fig.alt = "Contour plot of Himmelblau's function with the points at which differential evolution found a new best function value."}
+set.seed(1)
+track <- trackopt(
+  f = himmelblau,
+  p = c(0, 0),
+  optimizer = optimizeR::Optimizer$new("DEoptim::DEoptim"),
+  lower = -5,
+  upper = 5
+)
+ggplot2::autoplot(track)
+```
+
+## Shortcuts for `stats::nlm()` and `stats::optim()`
+
+For these two optimizers, the functions `nlm_track()` and `optim_track()` save you from defining an `Optimizer` object. The following example tracks `stats::nlm()` while it minimizes Himmelblau's function:
+
+```{r himmelblau, message = FALSE, fig.alt = "Contour plot of Himmelblau's function with the path of the optimizer from the starting point to a minimum."}
 track <- nlm_track(f = himmelblau, p = c(0, 0))
 summary(track)
 ggplot2::autoplot(track)
 ```
 
-The next example tracks `optim` while it minimizes a quartic polynomial:
+The next example tracks the BFGS method of `stats::optim()` while it minimizes the Rosenbrock function:
 
-```{r polynomial, message = FALSE}
-polynomial <- function(x) 5 * x^4 + 4 * x^3 + x^2 + 3 * x + 2
-gradient <- function(x) 20 * x^3 + 12 * x^2 + 2 * x + 3
-track <- optim_track(
-  f = polynomial,
-  p = 0,
-  gradient = gradient,
-  method = "BFGS"
-)
+```{r rosenbrock, message = FALSE, fig.alt = "Contour plot of the Rosenbrock function with the path of the optimizer from the starting point to the minimum."}
+track <- optim_track(f = rosenbrock, p = c(-1.2, 1), method = "BFGS")
 print(track)
 ggplot2::autoplot(track)
 ```
